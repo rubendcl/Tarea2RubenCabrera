@@ -1,0 +1,325 @@
+---
+title: "Análisis de Varianza (ANOVA) - Dataset Iris"
+author: "Ruben Cabrera"
+date: "`r Sys.Date()`"
+output: 
+  html_document:
+    toc: true
+    toc_float: true
+    theme: cosmo
+    code_folding: show
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.width = 8,
+  fig.height = 6
+)
+```
+
+## Introducción
+
+El **Análisis de Varianza (ANOVA)** es una técnica estadística que permite comparar las medias de tres o más grupos para determinar si existen diferencias estadísticamente significativas entre ellos. En este documento, utilizaremos el famoso dataset `iris` de R para realizar un ANOVA de un factor, donde el factor es la **especie** de la flor.
+
+El dataset `iris` contiene 150 observaciones de 3 especies diferentes de flores (setosa, versicolor y virginica), con 50 observaciones por especie. Para cada flor, se midieron 4 características:
+- Largo del sépalo (Sepal.Length)
+- Ancho del sépalo (Sepal.Width)
+- Largo del pétalo (Petal.Length)
+- Ancho del pétalo (Petal.Width)
+
+## Carga y Exploración de Datos
+
+```{r carga-datos}
+# Cargar el dataset iris
+data(iris)
+
+# Ver la estructura del dataset
+str(iris)
+
+# Ver las primeras 6 filas
+head(iris)
+
+# Resumen estadístico por especie
+library(dplyr)
+iris %>%
+  group_by(Species) %>%
+  summarise(
+    n = n(),
+    media_sepal_length = mean(Sepal.Length),
+    sd_sepal_length = sd(Sepal.Length),
+    media_petal_length = mean(Petal.Length),
+    sd_petal_length = sd(Petal.Length)
+  )
+```
+
+```{r distribucion-especies}
+# Distribución de las especies
+table(iris$Species)
+
+# Gráfico de barras
+barplot(table(iris$Species),
+        main = "Distribución de Especies",
+        xlab = "Especie",
+        ylab = "Frecuencia",
+        col = c("setosa" = "#FF6B6B", "versicolor" = "#4ECDC4", "virginica" = "#45B7D1"))
+```
+
+## Visualización de Datos
+
+```{r boxplot-sepal-length}
+# Boxplot de Sepal.Length por especie
+boxplot(Sepal.Length ~ Species, 
+        data = iris,
+        main = "Largo del Sépalo por Especie",
+        xlab = "Especie",
+        ylab = "Largo del Sépalo (cm)",
+        col = c("setosa" = "#FF6B6B", "versicolor" = "#4ECDC4", "virginica" = "#45B7D1"))
+```
+
+```{r boxplot-petal-length}
+# Boxplot de Petal.Length por especie
+boxplot(Petal.Length ~ Species, 
+        data = iris,
+        main = "Largo del Pétalo por Especie",
+        xlab = "Especie",
+        ylab = "Largo del Pétalo (cm)",
+        col = c("setosa" = "#FF6B6B", "versicolor" = "#4ECDC4", "virginica" = "#45B7D1"))
+```
+
+## ANOVA para Sepal.Length
+
+### Planteamiento de Hipótesis
+
+- **Hipótesis Nula (H₀):** Las medias de Sepal.Length son iguales para todas las especies (μ_setosa = μ_versicolor = μ_virginica)
+- **Hipótesis Alternativa (H₁):** Al menos una media es diferente
+
+### Verificación de Supuestos del ANOVA
+
+El ANOVA requiere cumplir con tres supuestos principales:
+
+1. **Independencia de las observaciones**
+2. **Normalidad de los residuos**
+3. **Homocedasticidad (homogeneidad de varianzas)**
+
+#### 1. Independencia de las observaciones
+
+Este supuesto se cumple por diseño del experimento, ya que cada flor fue medida de manera independiente.
+
+#### 2. Normalidad de los residuos
+
+```{r normalidad}
+# Ajustar el modelo ANOVA
+modelo_sepal <- aov(Sepal.Length ~ Species, data = iris)
+
+# Extraer los residuos
+residuos <- residuals(modelo_sepal)
+
+# Gráfico Q-Q
+qqnorm(residuos, main = "Gráfico Q-Q de Residuos")
+qqline(residuos, col = "red")
+
+# Prueba de Shapiro-Wilk
+shapiro.test(residuos)
+```
+
+El valor p de la prueba de Shapiro-Wilk es mayor a 0.05, por lo que **no rechazamos la hipótesis nula de normalidad**. Los residuos siguen una distribución normal.
+
+#### 3. Homocedasticidad (Homogeneidad de Varianzas)
+
+```{r homocedasticidad}
+# Prueba de Levene
+library(car)
+leveneTest(Sepal.Length ~ Species, data = iris)
+
+# También podemos usar la prueba de Bartlett
+bartlett.test(Sepal.Length ~ Species, data = iris)
+```
+
+El valor p de la prueba de Levene es mayor a 0.05, por lo que **no rechazamos la hipótesis nula de igualdad de varianzas**. Se cumple el supuesto de homocedasticidad.
+
+### Ejecución del ANOVA
+
+```{r anova-sepal}
+# Mostrar el resumen del ANOVA
+summary(modelo_sepal)
+```
+
+### Interpretación de Resultados
+
+El valor p del ANOVA es menor a 0.05 (de hecho, es extremadamente pequeño: < 2e-16), por lo que **rechazamos la hipótesis nula**. Existe evidencia estadísticamente significativa de que al menos una de las medias de Sepal.Length es diferente entre las especies.
+
+### Pruebas Post-hoc (Tukey HSD)
+
+Dado que el ANOVA fue significativo, realizamos pruebas post-hoc para identificar qué pares de especies son diferentes.
+
+```{r tukey-sepal}
+# Prueba de Tukey HSD
+tukey_sepal <- TukeyHSD(modelo_sepal)
+tukey_sepal
+
+# Gráfico de las diferencias
+par(mar = c(5, 10, 4, 2))  # Ajustar márgenes para mejor visualización
+plot(tukey_sepal, las = 2)  # las = 2 para etiquetas perpendiculares
+mtext("Prueba de Tukey HSD - Sepal.Length", side = 3, line = 2, cex = 1.2, font = 2)
+```
+
+**Interpretación:**
+- **versicolor - setosa:** La diferencia es de `r round(tukey_sepal$Species[1,1], 3)` cm (p < 0.05)
+- **virginica - setosa:** La diferencia es de `r round(tukey_sepal$Species[2,1], 3)` cm (p < 0.05)
+- **virginica - versicolor:** La diferencia es de `r round(tukey_sepal$Species[3,1], 3)` cm (p < 0.05)
+
+Todas las comparaciones son estadísticamente significativas (p < 0.05).
+
+## ANOVA para Petal.Length
+
+### Planteamiento de Hipótesis
+
+- **Hipótesis Nula (H₀):** Las medias de Petal.Length son iguales para todas las especies
+- **Hipótesis Alternativa (H₁):** Al menos una media es diferente
+
+### Verificación de Supuestos
+
+```{r normalidad-petal}
+# Ajustar el modelo ANOVA para Petal.Length
+modelo_petal <- aov(Petal.Length ~ Species, data = iris)
+
+# Extraer los residuos
+residuos_petal <- residuals(modelo_petal)
+
+# Gráfico Q-Q
+qqnorm(residuos_petal, main = "Gráfico Q-Q de Residuos - Petal.Length")
+qqline(residuos_petal, col = "red")
+
+# Prueba de Shapiro-Wilk
+shapiro.test(residuos_petal)
+```
+
+```{r homocedasticidad-petal}
+# Prueba de Levene para Petal.Length
+leveneTest(Petal.Length ~ Species, data = iris)
+```
+
+### Ejecución del ANOVA
+
+```{r anova-petal}
+summary(modelo_petal)
+```
+
+### Pruebas Post-hoc
+
+```{r tukey-petal}
+tukey_petal <- TukeyHSD(modelo_petal)
+tukey_petal
+
+par(mar = c(5, 10, 4, 2))  # Ajustar márgenes para mejor visualización
+plot(tukey_petal, las = 2)  # las = 2 para etiquetas perpendiculares
+mtext("Prueba de Tukey HSD - Petal.Length", side = 3, line = 2, cex = 1.2, font = 2)
+```
+
+## Comparación de Todas las Variables
+
+```{r anova-completo}
+# ANOVA para todas las variables numéricas
+variables <- c("Sepal.Length", "Sepal.Width", "Petal.Length", "Petal.Width")
+
+resultados <- data.frame(
+  Variable = variables,
+  F_valor = numeric(4),
+  p_valor = numeric(4)
+)
+
+for (i in 1:4) {
+  modelo <- aov(as.formula(paste(variables[i], "~ Species")), data = iris)
+  resumen <- summary(modelo)[[1]]
+  resultados$F_valor[i] <- resumen["Species", "F value"]
+  resultados$p_valor[i] <- resumen["Species", "Pr(>F)"]
+}
+
+resultados
+```
+
+## Gráficos de Medias con Intervalos de Confianza
+
+```{r medias-ic}
+library(ggplot2)
+
+# Preparar datos para gráficos
+iris_summary <- iris %>%
+  group_by(Species) %>%
+  summarise(
+    mean_sepal_length = mean(Sepal.Length),
+    sd_sepal_length = sd(Sepal.Length),
+    n = n(),
+    se_sepal_length = sd_sepal_length / sqrt(n),
+    lower_sepal = mean_sepal_length - 1.96 * se_sepal_length,
+    upper_sepal = mean_sepal_length + 1.96 * se_sepal_length,
+    
+    mean_petal_length = mean(Petal.Length),
+    sd_petal_length = sd(Petal.Length),
+    se_petal_length = sd_petal_length / sqrt(n),
+    lower_petal = mean_petal_length - 1.96 * se_petal_length,
+    upper_petal = mean_petal_length + 1.96 * se_petal_length
+  )
+
+# Gráfico de Sepal.Length con IC
+ggplot(iris_summary, aes(x = Species, y = mean_sepal_length, fill = Species)) +
+  geom_bar(stat = "identity", alpha = 0.7) +
+  geom_errorbar(aes(ymin = lower_sepal, ymax = upper_sepal), width = 0.2) +
+  labs(title = "Media de Sepal.Length por Especie con IC 95%",
+       x = "Especie", y = "Largo del Sépalo (cm)") +
+  theme_minimal() +
+  scale_fill_manual(values = c("setosa" = "#FF6B6B", "versicolor" = "#4ECDC4", "virginica" = "#45B7D1"))
+```
+
+```{r medias-ic-petal}
+# Gráfico de Petal.Length con IC
+ggplot(iris_summary, aes(x = Species, y = mean_petal_length, fill = Species)) +
+  geom_bar(stat = "identity", alpha = 0.7) +
+  geom_errorbar(aes(ymin = lower_petal, ymax = upper_petal), width = 0.2) +
+  labs(title = "Media de Petal.Length por Especie con IC 95%",
+       x = "Especie", y = "Largo del Pétalo (cm)") +
+  theme_minimal() +
+  scale_fill_manual(values = c("setosa" = "#FF6B6B", "versicolor" = "#4ECDC4", "virginica" = "#45B7D1"))
+```
+
+## Tamaño del Efecto
+
+```{r tamano-efecto}
+# Calcular eta-cuadrado (η²) como medida del tamaño del efecto
+# η² = SS_grupo / SS_total
+
+# Para Sepal.Length
+ss_modelo <- summary(modelo_sepal)[[1]]["Species", "Sum Sq"]
+ss_total <- sum(summary(modelo_sepal)[[1]][, "Sum Sq"])
+eta_cuadrado_sepal <- ss_modelo / ss_total
+
+cat("Eta-cuadrado (η²) para Sepal.Length:", round(eta_cuadrado_sepal, 4), "\n")
+cat("Interpretación: La especie explica el", round(eta_cuadrado_sepal * 100, 2), "% de la varianza en Sepal.Length\n")
+
+# Para Petal.Length
+ss_modelo_petal <- summary(modelo_petal)[[1]]["Species", "Sum Sq"]
+ss_total_petal <- sum(summary(modelo_petal)[[1]][, "Sum Sq"])
+eta_cuadrado_petal <- ss_modelo_petal / ss_total_petal
+
+cat("\nEta-cuadrado (η²) para Petal.Length:", round(eta_cuadrado_petal, 4), "\n")
+cat("Interpretación: La especie explica el", round(eta_cuadrado_petal * 100, 2), "% de la varianza en Petal.Length\n")
+```
+
+## Conclusiones
+
+1. **Sepal.Length:** El ANOVA reveló diferencias significativas entre las especies (F = `r round(resultados$F_valor[1], 2)`, p < 0.001). Las pruebas post-hoc de Tukey mostraron que todas las parejas de especies difieren significativamente.
+
+2. **Petal.Length:** El ANOVA también reveló diferencias significativas (F = `r round(resultados$F_valor[3], 2)`, p < 0.001). Nuevamente, todas las parejas de especies difieren significativamente.
+
+3. **Tamaño del efecto:** La especie explica un `r round(eta_cuadrado_sepal * 100, 2)`% de la varianza en Sepal.Length y un `r round(eta_cuadrado_petal * 100, 2)`% en Petal.Length, lo que indica un efecto grande de la especie sobre estas variables.
+
+4. **Supuestos:** Todos los supuestos del ANOVA (normalidad, homocedasticidad e independencia) se cumplieron adecuadamente.
+
+En resumen, el análisis de varianza confirma que las características morfométricas de las flores (tanto del sépalo como del pétalo) varían significativamente entre las tres especies del dataset iris, siendo **Petal.Length** la variable con mayor poder discriminante.
+
+---
+
+*Documento generado con R Markdown el `r Sys.time()`*
