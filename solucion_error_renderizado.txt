@@ -1,0 +1,181 @@
+================================================================================
+SOLUCIÓN DEL ERROR DE RENDERIZADO - DOCUMENTO R MARKDOWN ANOVA IRIS
+================================================================================
+
+FECHA: 07 de mayo de 2026
+ARCHIVO: analisis_varianza_iris.Rmd
+
+================================================================================
+1. IDENTIFICACIÓN DEL PROBLEMA
+================================================================================
+
+ERROR ORIGINAL:
+<error/rlang_error>
+Error in `plot.default()`:
+! formal argument "main" matched by multiple actual arguments
+
+CONTEXTO DEL ERROR:
+El error ocurría al intentar renderizar el documento R Markdown a HTML, 
+específicamente en las secciones que graficaban los resultados de la prueba 
+post-hoc de Tukey HSD.
+
+LÍNEAS AFECTADAS:
+- Línea 164: plot(tukey_sepal, main = "Prueba de Tukey HSD - Sepal.Length")
+- Línea 215: plot(tukey_petal, main = "Prueba de Tukey HSD - Petal.Length")
+
+================================================================================
+2. ANÁLISIS DE LA CAUSA RAÍZ
+================================================================================
+
+CAUSA DEL ERROR:
+La función plot() para objetos de clase "TukeyHSD" ya tiene un argumento "main"
+definido internamente en su método S3 (plot.TukeyHSD). Al pasar explícitamente
+un argumento "main" desde la llamada externa, se produce un conflicto porque:
+
+1. El método plot.TukeyHSD() internally llama a plot.default()
+2. Este método ya establece ciertos parámetros gráficos por defecto
+3. Al pasar "main" como argumento adicional, R interpreta que hay dos argumentos
+   "main": uno interno del método y otro externo proporcionado por el usuario
+4. Esto viola la regla de R de que los argumentos formales no pueden ser 
+  匹配 múltiplos veces
+
+MENSAJE DE ERROR EXPLICADO:
+"formal argument 'main' matched by multiple actual arguments"
+Traducción: "El argumento formal 'main' fue 匹配 por múltiples argumentos actuales"
+
+================================================================================
+3. SOLUCIÓN IMPLEMENTADA
+================================================================================
+
+ESTRATEGIA DE SOLUCIÓN:
+En lugar de pasar el título como argumento "main" a plot(), se utiliza la 
+función mtext() para añadir el título después de que el gráfico ha sido creado.
+
+CAMBIOS REALIZADOS:
+
+A) Para Sepal.Length (líneas 158-165):
+
+CÓDIGO ORIGINAL:
+```{r tukey-sepal}
+tukey_sepal <- TukeyHSD(modelo_sepal)
+tukey_sepal
+plot(tukey_sepal, main = "Prueba de Tukey HSD - Sepal.Length")
+```
+
+CÓDIGO CORREGIDO:
+```{r tukey-sepal}
+tukey_sepal <- TukeyHSD(modelo_sepal)
+tukey_sepal
+par(mar = c(5, 10, 4, 2))  # Ajustar márgenes para mejor visualización
+plot(tukey_sepal, las = 2)  # las = 2 para etiquetas perpendiculares
+mtext("Prueba de Tukey HSD - Sepal.Length", side = 3, line = 2, cex = 1.2, font = 2)
+```
+
+B) Para Petal.Length (líneas 211-216):
+
+CÓDIGO ORIGINAL:
+```{r tukey-petal}
+tukey_petal <- TukeyHSD(modelo_petal)
+tukey_petal
+plot(tukey_petal, main = "Prueba de Tukey HSD - Petal.Length")
+```
+
+CÓDIGO CORREGIDO:
+```{r tukey-petal}
+tukey_petal <- TukeyHSD(modelo_petal)
+tukey_petal
+par(mar = c(5, 10, 4, 2))  # Ajustar márgenes para mejor visualización
+plot(tukey_petal, las = 2)  # las = 2 para etiquetas perpendiculares
+mtext("Prueba de Tukey HSD - Petal.Length", side = 3, line = 2, cex = 1.2, font = 2)
+```
+
+================================================================================
+4. EXPLICACIÓN DE LOS CAMBIOS
+================================================================================
+
+1. par(mar = c(5, 10, 4, 2))
+   - Ajusta los márgenes del gráfico: c(inferior, izquierdo, superior, derecho)
+   - Se aumenta el margen izquierdo (10) para dar espacio a las etiquetas de las
+     comparaciones de Tukey que suelen ser largas
+   - Esto mejora la legibilidad del gráfico
+
+2. plot(tukey_sepal, las = 2)
+   - Se elimina el argumento "main" conflictivo
+   - Se añade "las = 2" que hace que las etiquetas del eje sean perpendiculares
+     al eje, mejorando la legibilidad cuando hay texto largo
+
+3. mtext("Título", side = 3, line = 2, cex = 1.2, font = 2)
+   - mtext() añade texto en los márgenes de un gráfico existente
+   - side = 3: coloca el texto en el margen superior (lado 3)
+   - line = 2: coloca el texto en la línea 2 del margen (contando desde el gráfico)
+   - cex = 1.2: tamaño del texto (1.2 veces el tamaño normal)
+   - font = 2: estilo de fuente (2 = negrita)
+
+================================================================================
+5. VERIFICACIÓN DE LA SOLUCIÓN
+================================================================================
+
+PASOS PARA VERIFICAR QUE EL ERROR FUE SOLUCIONADO:
+
+1. Ejecutar el script de verificación:
+   source("verificar_errores.R")
+
+2. O renderizar directamente desde R:
+   rmarkdown::render("analisis_varianza_iris.Rmd")
+
+3. Verificar que:
+   - No aparezca el error "formal argument 'main' matched by multiple actual arguments"
+   - El archivo HTML se genere exitosamente
+   - Los gráficos de Tukey HSD se muestren correctamente con sus títulos
+
+================================================================================
+6. LECCIONES APRENDIDAS
+================================================================================
+
+1. CONOCER LOS MÉTODOS S3:
+   - En R, muchas funciones genéricas tienen métodos específicos para diferentes
+     clases de objetos
+   - plot() es una función genérica con métodos como plot.default(), plot.lm(),
+     plot.TukeyHSD(), etc.
+   - Cada método puede tener sus propios argumentos por defecto
+
+2. EVITAR ARGUMENTOS DUPLICADOS:
+   - Cuando se trabaja con métodos S3, hay que tener cuidado de no pasar argumentos
+     que ya están definidos internamente en el método
+   - Si se necesita personalizar aspectos que entran en conflicto, usar funciones
+     alternativas (como mtext() en lugar de main)
+
+3. HERRAMIENTAS DE DIAGNÓSTICO:
+   - El mensaje de error fue claro: indicaba exactamente qué argumento estaba
+     causando el conflicto
+   - Leer cuidadosamente los mensajes de error de R suele dar pistas importantes
+
+4. PERSONALIZACIÓN DE GRÁFICOS:
+   - mtext() es una función muy útil para añadir texto a los márgenes de gráficos
+   - par() permite controlar muchos aspectos de la apariencia de los gráficos
+   - Las = 2 es útil cuando las etiquetas son largas y necesitan más espacio
+
+================================================================================
+7. COMANDOS ÚTILES RELACIONADOS
+================================================================================
+
+# Ver los métodos disponibles para una función genérica:
+methods(plot)
+
+# Ver el código de un método específico:
+getS3method("plot", "TukeyHSD")
+
+# Documentación de mtext:
+?mtext
+
+# Documentación de par:
+?par
+
+# Otros argumentos útiles de par para gráficos:
+par(mar = c(5, 4, 4, 2) + 0.1)  # Márgenes por defecto
+par(oma = c(0, 0, 0, 0))         # Márgenes externos
+par(mfrow = c(1, 1))             # Una sola figura por página
+
+================================================================================
+FIN DEL DOCUMENTO
+================================================================================
